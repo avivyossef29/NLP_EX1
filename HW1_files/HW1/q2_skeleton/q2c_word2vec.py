@@ -7,7 +7,9 @@ from helpers.utils import normalize_rows, sigmoid, get_negative_samples
 from q2a_softmax import softmax
 from q2b_gradcheck import gradcheck_naive
 
-
+def sigmoid(x):
+    return 1 / (1 + np.exp(-x))
+    
 def naive_softmax_loss_and_gradient(
         center_word_vec,
         outside_word_idx,
@@ -38,7 +40,22 @@ def naive_softmax_loss_and_gradient(
     """
 
     ### YOUR CODE HERE
-    raise NotImplementedError
+    u_o = outside_vectors[outside_word_idx]
+    # get the scores for all the outside words
+    scores = np.dot(outside_vectors, center_word_vec)
+    # The probabilities of the outside words given the center word.
+    conditional_probabilities = softmax(scores)
+    # The gradient of the outside word vectors for u_i != u_0
+    # is given by y^i * v_c, 
+    # where y^i is the probability of the outside word u_i given the center word v_c.
+    grad_outside_vecs = conditional_probabilities[:, np.newaxis] * center_word_vec
+    # The gradient of the outside word vectors for u_0.
+    # is given by y^o * v_c - v_c.
+    grad_outside_vecs[outside_word_idx] -= center_word_vec
+
+    grad_center_vec = np.dot(conditional_probabilities, outside_vectors) - u_o
+    # The loss. 
+    loss = -np.log(conditional_probabilities[outside_word_idx])    
     ### END YOUR CODE
 
     return loss, grad_center_vec, grad_outside_vecs
@@ -69,9 +86,21 @@ def neg_sampling_loss_and_gradient(
     # wish to match the autograder and receive points!
     neg_sample_word_indices = get_negative_samples(outside_word_idx, dataset, K)
     indices = [outside_word_idx] + neg_sample_word_indices
-
+    
     ### YOUR CODE HERE
-    raise NotImplementedError
+    sampled_vecs = outside_vectors[indices]
+    scores = sigmoid(np.dot(sampled_vecs, center_word_vec))
+    # sigmoid(-x) = 1 - sigmoid(x)
+    loss = -np.log(scores[0]) - np.sum(np.log(1 - scores[1:]))
+
+    grad_center_vec = (scores[0] - 1) * sampled_vecs[0] + np.dot(scores[1:], sampled_vecs[1:])
+    grad_outside_vecs = np.zeros(outside_vectors.shape)
+
+    # Positive sample (outside word)
+    grad_outside_vecs[indices[0]] = (scores[0] - 1) * center_word_vec
+
+    # Negative samples (using np.add.at to accumulate for duplicate indices)
+    np.add.at(grad_outside_vecs, indices[1:], scores[1:].reshape(-1, 1) * center_word_vec)
     ### END YOUR CODE
 
     return loss, grad_center_vec, grad_outside_vecs
@@ -106,12 +135,18 @@ def skipgram(current_center_word, outside_words, word2ind,
     grad_outside_vectors -- the gradient with respect to the outside word vectors
                         (dJ / dU in the pdf handout)
     """
+    ### YOUR CODE HERE
     loss = 0.0
     grad_center_vecs = np.zeros(center_word_vectors.shape)
-    grad_outside_vectors = np.zeros(outside_vectors.shape)
-
-    ### YOUR CODE HERE
-    raise NotImplementedError
+    grad_outside_vectors = np.zeros(outside_vectors.shape)    
+    center_word_idx = word2ind[current_center_word]
+    center_word_vec = center_word_vectors[center_word_idx]
+    for outside_word in outside_words:
+        outside_word_idx = word2ind[outside_word]
+        curr_loss, grad_center_vec, curr_grad_outside_vectors = word2vec_loss_and_gradient(center_word_vec, outside_word_idx, outside_vectors, dataset)
+        loss += curr_loss
+        grad_center_vecs[center_word_idx] += grad_center_vec
+        grad_outside_vectors += curr_grad_outside_vectors
     ### END YOUR CODE
 
     return loss, grad_center_vecs, grad_outside_vectors

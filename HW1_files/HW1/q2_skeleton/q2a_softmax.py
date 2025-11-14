@@ -14,15 +14,24 @@ def softmax(x):
     orig_shape = x.shape
 
     if len(x.shape) > 1:
-        # Matrix
-        ### YOUR CODE HERE
-        raise NotImplementedError
-        ### END YOUR CODE
+
+        # get the max of each row
+        c = np.max(x, axis=1).reshape((orig_shape[0], 1))
+        # subtract the max of each row from the row
+        x = x - c
+        # get the exp of each element in the matrix
+        exp_x = np.exp(x)
+        # get the sum of the exp of each row
+        sum_of_exp_per_row = np.sum(exp_x, axis=1).reshape((orig_shape[0], 1))
+        # divide the exp of each element in the row by the sum of the exp of the row
+        x = exp_x / sum_of_exp_per_row
+
     else:
-        # Vector
-        ### YOUR CODE HERE
-        raise NotImplementedError
-        ### END YOUR CODE
+        c = np.max(x)
+        x = x - c
+        exp_x = np.exp(x)
+        sum_of_exp_x = np.sum(exp_x)
+        x = exp_x / sum_of_exp_x
 
     assert x.shape == orig_shape
     return x
