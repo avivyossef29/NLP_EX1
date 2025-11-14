@@ -36,7 +36,17 @@ def gradcheck_naive(f, x, gradient_text=""):
         # to test cost functions with built in randomness later.
 
         ### YOUR CODE HERE:
-        raise NotImplementedError
+        old_value = x[ix]
+        x[ix] = old_value + h
+        random.setstate(rndstate)
+        f_x_plus_h, _ = f(x)
+        
+        x[ix] = old_value - h
+        random.setstate(rndstate)
+        f_x_minus_h, _ = f(x)
+        
+        x[ix] = old_value  # restore original value
+        numgrad = (f_x_plus_h - f_x_minus_h) / (2 * h)
         ### END YOUR CODE
 
         # Compare gradients
